@@ -66,6 +66,7 @@ function noteRow(h, m, {kind, text, ref, time, decided, hover = false, actions})
 const draw = {
   'Title bar / pinned': (h, m) => titleBar(h, m, true),
   'Title bar / unpinned': (h, m) => titleBar(h, m, false),
+  'Title bar / with completed': (h, m) => titleBar(h, m, true, true),
   'Open pill'(h, m) {
     const capsule = tint(h, m, 'Capsule', 0, 0, 'sent', op('open-pill-fill'));
     const t = h.text(m, '2 open', sp('open-pill horizontal'), sp('open-pill vertical'), {font: SF, size: ty('open-pill'), weight: 600, color: 'sent'});
@@ -82,7 +83,11 @@ const draw = {
     m.height = fill.height = py * 2 + Math.max(16, t.height);
   },
   'Workspace header': (h, m) => workspaceHeader(h, m, 'my-project', '~/code/my-project', true),
-  'Workspace header / You': (h, m) => workspaceHeader(h, m, 'You', null, false),
+  'Workspace header / You'(h, m) {
+    workspaceHeader(h, m, 'You', null, false);
+    const size = ty('icon-delete-completed');
+    symbol(h, m, 'checkmark.circle.badge.xmark', m.width - sp('workspace-header horizontal') - size, 3, size, 'icon-trash-header');
+  },
   'Pane header'(h, m) {
     let x = sp('pane header leading');
     symbol(h, m, 'terminal', x, 2, ty('icon-pane'), 'text-meta');
@@ -90,7 +95,9 @@ const draw = {
     const label = h.text(m, 'agent', x, 0, {font: SF, size: ty('pane'), weight: 600, color: 'text-pane'});
     x += label.width + sp('pane header gap');
     const id = h.text(m, 'pane-id', x, 1, {font: MONO, size: ty('pane-id'), color: 'text-meta'});
-    m.width = x + id.width; m.height = label.height + sp('pane header bottom');
+    m.width = ROW(); m.height = label.height + sp('pane header bottom');
+    const size = ty('icon-delete-completed');
+    symbol(h, m, 'checkmark.circle.badge.xmark', m.width - size, 2, size, 'icon-trash-header');
   },
   'Marker / note': (h, m) => markerOnly(h, m, 'note'),
   'Marker / todo': (h, m) => markerOnly(h, m, 'todo'),
@@ -141,7 +148,7 @@ const draw = {
   },
 };
 
-function titleBar(h, m, pinned) {
+function titleBar(h, m, pinned, completed = false) {
   const px = sp('title-bar horizontal'), py = sp('title-bar vertical');
   m.width = WINDOW();
   h.ink(m, 'fills', 'title-bar-bg');
@@ -149,6 +156,9 @@ function titleBar(h, m, pinned) {
   m.height = t.height + 2 * py;
   const size = ty('icon-pin');
   symbol(h, m, pinned ? 'pin.fill' : 'pin.slash', m.width - px - size, (m.height - size) / 2, size, pinned ? 'icon-pinned' : 'text-empty');
+  if (!completed) return;
+  const del = ty('icon-delete-completed');
+  symbol(h, m, 'checkmark.circle.badge.xmark', m.width - px - size - sp('title-bar gap') - del, (m.height - del) / 2, del, 'icon-trash-header');
 }
 function workspaceHeader(h, m, title, subtitle, withActions) {
   const px = sp('workspace-header horizontal'), gap = sp('workspace-header gap');
@@ -159,9 +169,11 @@ function workspaceHeader(h, m, title, subtitle, withActions) {
   if (!withActions) return;
   const size = ty('icon-row-action');
   symbol(h, m, 'trash', m.width - px - size, 3, size, 'icon-trash-header');
+  const del = ty('icon-delete-completed');
+  symbol(h, m, 'checkmark.circle.badge.xmark', m.width - px - size - gap - del, 3, del, 'icon-trash-header');
   const label = h.text(m, '2 open', 0, 0, {font: SF, size: ty('open-pill'), weight: 600, color: 'sent'});
   const pw = label.width + 2 * sp('open-pill horizontal'), ph = label.height + 2 * sp('open-pill vertical');
-  const frame = h.box(m, 'Open pill', m.width - px - size - gap - pw, (m.height - ph) / 2, pw, ph);
+  const frame = h.box(m, 'Open pill', m.width - px - size - gap - del - gap - pw, (m.height - ph) / 2, pw, ph);
   tint(h, frame, 'Capsule', pw, ph, 'sent', op('open-pill-fill'), {radius: ph / 2});
   h.g.reparentNode(label.id, frame.id);
   label.x = sp('open-pill horizontal'); label.y = sp('open-pill vertical');

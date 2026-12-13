@@ -9,6 +9,20 @@ struct ContentView: View {
     @State private var isFloating = true
     @State private var pendingClear: NoteStore.WorkspaceGroup?
     @State private var pendingDelete: Note?
+    @State private var pendingDeleteCompleted: PendingCompletedDeletion?
+
+    private struct PendingCompletedDeletion {
+        let scope: NoteStore.CompletedScope
+        let targetLabel: String?
+        let count: Int
+
+        var dialogTitle: String {
+            if let targetLabel {
+                return "Delete completed in \(targetLabel)?"
+            }
+            return "Delete all completed?"
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -71,6 +85,18 @@ struct ContentView: View {
         } message: { note in
             Text("\"\(note.text.prefix(80))\" and its private memo are deleted. This cannot be undone.")
         }
+        .confirmationDialog(
+            pendingDeleteCompleted?.dialogTitle ?? "Delete completed?",
+            isPresented: Binding(get: { pendingDeleteCompleted != nil }, set: { if !$0 { pendingDeleteCompleted = nil } }),
+            presenting: pendingDeleteCompleted
+        ) { pending in
+            Button("Delete \(pending.count) completed", role: .destructive) {
+                _ = noteStore.deleteCompleted(pending.scope)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("Decided decisions and done todos are deleted with their private memos. This cannot be undone.")
+        }
     }
 
     private var titleBar: some View {
@@ -83,6 +109,16 @@ struct ContentView: View {
 
             if noteStore.openDecisionCount > 0 {
                 openPill(noteStore.openDecisionCount)
+            }
+
+            if noteStore.completedCount > 0 {
+                deleteCompletedButton(help: "Delete all completed") {
+                    pendingDeleteCompleted = PendingCompletedDeletion(
+                        scope: .all,
+                        targetLabel: nil,
+                        count: noteStore.completedCount
+                    )
+                }
             }
 
             Button(action: { toggleFloating() }) {
@@ -102,22 +138,44 @@ struct ContentView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
                 if !noteStore.userNotes.isEmpty {
+                    let userCompleted = Self.completedCount(noteStore.userNotes)
                     VStack(alignment: .leading, spacing: 6) {
-                        workspaceHeader(title: "You", subtitle: nil, open: 0, onClear: nil)
+                        workspaceHeader(
+                            title: "You",
+                            subtitle: nil,
+                            open: 0,
+                            onDeleteCompleted: userCompleted > 0 ? {
+                                pendingDeleteCompleted = PendingCompletedDeletion(
+                                    scope: .user,
+                                    targetLabel: "You",
+                                    count: userCompleted
+                                )
+                            } : nil,
+                            onClear: nil
+                        )
                         ForEach(noteStore.userNotes) { row($0) }
                     }
                 }
 
                 ForEach(noteStore.workspaceGroups) { workspace in
+                    let workspaceNotes = workspace.panes.flatMap(\.notes)
+                    let workspaceCompleted = Self.completedCount(workspaceNotes)
                     VStack(alignment: .leading, spacing: 10) {
                         workspaceHeader(
                             title: workspace.label ?? workspace.id,
                             subtitle: Self.workspaceSubtitle(workspace),
-                            open: noteStore.workspaceGroups.count > 1 ? Self.openCount(workspace.panes.flatMap(\.notes)) : 0,
+                            open: noteStore.workspaceGroups.count > 1 ? Self.openCount(workspaceNotes) : 0,
+                            onDeleteCompleted: workspaceCompleted > 0 ? {
+                                pendingDeleteCompleted = PendingCompletedDeletion(
+                                    scope: .workspace(workspace.id),
+                                    targetLabel: workspace.label ?? workspace.id,
+                                    count: workspaceCompleted
+                                )
+                            } : nil,
                             onClear: { pendingClear = workspace }
                         )
                         ForEach(workspace.panes) { pane in
-                            paneGroup(pane)
+                            paneGroup(pane, workspaceId: workspace.id)
                         }
                     }
                 }
@@ -127,7 +185,13 @@ struct ContentView: View {
         }
     }
 
-    private func workspaceHeader(title: String, subtitle: String?, open: Int, onClear: (() -> Void)?) -> some View {
+    private func workspaceHeader(
+        title: String,
+        subtitle: String?,
+        open: Int,
+        onDeleteCompleted: (() -> Void)?,
+        onClear: (() -> Void)?
+    ) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(title)
                 .font(.system(size: 13, weight: .bold))
@@ -144,6 +208,9 @@ struct ContentView: View {
             }
             Spacer()
             if open > 0 { openPill(open) }
+            if let onDeleteCompleted {
+                deleteCompletedButton(action: onDeleteCompleted)
+            }
             if let onClear {
                 Button(action: onClear) {
                     Image(systemName: "trash")
@@ -157,8 +224,9 @@ struct ContentView: View {
         .padding(.horizontal, 4)
     }
 
-    private func paneGroup(_ pane: NoteStore.PaneGroup) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+    private func paneGroup(_ pane: NoteStore.PaneGroup, workspaceId: String) -> some View {
+        let paneCompleted = Self.completedCount(pane.notes)
+        return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
                 Image(systemName: "terminal")
                     .font(.system(size: 9))
@@ -168,6 +236,16 @@ struct ContentView: View {
                 if pane.label != nil {
                     Text(pane.id)
                         .font(.system(size: 10, design: .monospaced))
+                }
+                Spacer()
+                if paneCompleted > 0 {
+                    deleteCompletedButton {
+                        pendingDeleteCompleted = PendingCompletedDeletion(
+                            scope: .pane(workspaceId: workspaceId, paneId: pane.id),
+                            targetLabel: pane.label ?? (pane.id.isEmpty ? "pane" : pane.id),
+                            count: paneCompleted
+                        )
+                    }
                 }
             }
             .foregroundStyle(Color(white: 0.4))
@@ -184,6 +262,17 @@ struct ContentView: View {
                 .padding(.vertical, 2)
         }
         .padding(.leading, 4)
+    }
+
+    private func deleteCompletedButton(help: String = "Delete completed", action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: "checkmark.circle.badge.xmark")
+                .font(.system(size: 10))
+                .foregroundStyle(Color(white: 0.38))
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(help)
     }
 
     private func openPill(_ count: Int) -> some View {
@@ -243,6 +332,10 @@ struct ContentView: View {
 
     static func openCount(_ notes: [Note]) -> Int {
         notes.filter { $0.type == .decision && $0.status == .sent }.count
+    }
+
+    static func completedCount(_ notes: [Note]) -> Int {
+        notes.filter(\.isFinished).count
     }
 
     private func submitNote() {

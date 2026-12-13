@@ -17,6 +17,13 @@ final class NoteStore {
         let panes: [PaneGroup]
     }
 
+    enum CompletedScope: Equatable, Sendable {
+        case all
+        case user
+        case workspace(String)
+        case pane(workspaceId: String, paneId: String)
+    }
+
     private(set) var notes: [Note] = []
     /// Last board save failure, shown in the window; nil after a successful save.
     private(set) var saveError: String?
@@ -141,6 +148,22 @@ final class NoteStore {
         removeAll { $0.workspaceId == workspaceId }
     }
 
+    func deleteCompleted(_ scope: CompletedScope) -> Int {
+        removeAll { note in
+            guard note.isFinished else { return false }
+            switch scope {
+            case .all:
+                return true
+            case .user:
+                return note.workspaceId == nil
+            case .workspace(let workspaceId):
+                return note.workspaceId == workspaceId
+            case .pane(let workspaceId, let paneId):
+                return note.workspaceId == workspaceId && (note.paneId ?? "") == paneId
+            }
+        }
+    }
+
     func setMemo(id: UUID, _ memo: String) {
         guard let index = index(of: id, caller: nil) else { return }
         let trimmed = memo.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -156,6 +179,10 @@ final class NoteStore {
 
     var openDecisionCount: Int {
         notes.filter { $0.type == .decision && $0.status == .sent }.count
+    }
+
+    var completedCount: Int {
+        notes.filter(\.isFinished).count
     }
 
     var workspaceGroups: [WorkspaceGroup] {

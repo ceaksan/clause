@@ -167,6 +167,98 @@ struct NoteStoreTests {
         #expect(store.notes.map(\.text).sorted() == ["c", "mine"])
     }
 
+    @Test("deleteCompleted workspace scope removes only finished notes in that workspace")
+    func deleteCompletedWorkspaceScoped() {
+        let store = NoteStore(snapshotURL: nil)
+        let w1p1 = ctx("w1", "p1")
+        let w1p2 = ctx("w1", "p2")
+        let w2p1 = ctx("w2", "p1")
+        store.addNote(text: "w1 decided", source: .claude, type: .decision, status: .decided, context: w1p1)
+        let w1DoneTodo = store.addNote(text: "w1 done todo", source: .claude, type: .todo, context: w1p1)
+        _ = store.editNote(id: w1DoneTodo.id, completed: true, caller: w1p1)
+        store.addNote(text: "w1 sent", source: .claude, type: .decision, context: w1p1)
+        store.addNote(text: "w1 note", source: .claude, type: .note, context: w1p1)
+        store.addNote(text: "w1 warning", source: .claude, type: .warning, context: w1p1)
+        store.addNote(text: "w1 open todo", source: .claude, type: .todo, context: w1p1)
+        store.addNote(text: "w1 p2 decided", source: .claude, type: .decision, status: .decided, context: w1p2)
+        store.addNote(text: "w2 decided", source: .claude, type: .decision, status: .decided, context: w2p1)
+        let w2DoneTodo = store.addNote(text: "w2 done todo", source: .claude, type: .todo, context: w2p1)
+        _ = store.editNote(id: w2DoneTodo.id, completed: true, caller: w2p1)
+        let userDoneTodo = store.addNote(text: "user done todo", source: .user, type: .todo)
+        _ = store.editNote(id: userDoneTodo.id, completed: true)
+        #expect(store.completedCount == 6)
+        #expect(store.deleteCompleted(.workspace("w1")) == 3)
+        #expect(store.completedCount == 3)
+        #expect(store.notes.map(\.text).sorted() == ["user done todo", "w1 note", "w1 open todo", "w1 sent", "w1 warning", "w2 decided", "w2 done todo"])
+    }
+
+    @Test("deleteCompleted pane scope removes only finished notes in that workspace and pane")
+    func deleteCompletedPaneScoped() {
+        let store = NoteStore(snapshotURL: nil)
+        let w1p1 = ctx("w1", "p1")
+        let w1p2 = ctx("w1", "p2")
+        let w2p1 = ctx("w2", "p1")
+        store.addNote(text: "w1 p1 decided", source: .claude, type: .decision, status: .decided, context: w1p1)
+        let w1p1Done = store.addNote(text: "w1 p1 done todo", source: .claude, type: .todo, context: w1p1)
+        _ = store.editNote(id: w1p1Done.id, completed: true, caller: w1p1)
+        store.addNote(text: "w1 p1 open todo", source: .claude, type: .todo, context: w1p1)
+        store.addNote(text: "w1 p1 sent", source: .claude, type: .decision, context: w1p1)
+        store.addNote(text: "w1 p2 decided", source: .claude, type: .decision, status: .decided, context: w1p2)
+        store.addNote(text: "w2 p1 decided", source: .claude, type: .decision, status: .decided, context: w2p1)
+        let w2p1Done = store.addNote(text: "w2 p1 done todo", source: .claude, type: .todo, context: w2p1)
+        _ = store.editNote(id: w2p1Done.id, completed: true, caller: w2p1)
+        #expect(store.deleteCompleted(.pane(workspaceId: "w1", paneId: "p1")) == 2)
+        #expect(store.notes.map(\.text).sorted() == ["w1 p1 open todo", "w1 p1 sent", "w1 p2 decided", "w2 p1 decided", "w2 p1 done todo"])
+    }
+
+    @Test("deleteCompleted global scope removes finished notes everywhere including user notes")
+    func deleteCompletedGlobalScope() {
+        let store = NoteStore(snapshotURL: nil)
+        let w1p1 = ctx("w1", "p1")
+        let w2p1 = ctx("w2", "p1")
+        store.addNote(text: "w1 decided", source: .claude, type: .decision, status: .decided, context: w1p1)
+        store.addNote(text: "w1 sent", source: .claude, type: .decision, context: w1p1)
+        store.addNote(text: "w1 note", source: .claude, type: .note, context: w1p1)
+        let w2Done = store.addNote(text: "w2 done todo", source: .claude, type: .todo, context: w2p1)
+        _ = store.editNote(id: w2Done.id, completed: true, caller: w2p1)
+        store.addNote(text: "w2 warning", source: .claude, type: .warning, context: w2p1)
+        let userDone = store.addNote(text: "user done todo", source: .user, type: .todo)
+        _ = store.editNote(id: userDone.id, completed: true)
+        store.addNote(text: "user open todo", source: .user, type: .todo)
+        store.addNote(text: "user note", source: .user, type: .note)
+        #expect(store.completedCount == 3)
+        #expect(store.deleteCompleted(.all) == 3)
+        #expect(store.completedCount == 0)
+        #expect(store.notes.map(\.text).sorted() == ["user note", "user open todo", "w1 note", "w1 sent", "w2 warning"])
+    }
+
+    @Test("deleteCompleted user scope removes only finished user notes")
+    func deleteCompletedUserScope() {
+        let store = NoteStore(snapshotURL: nil)
+        let w1p1 = ctx("w1", "p1")
+        let userDone = store.addNote(text: "user done todo", source: .user, type: .todo)
+        _ = store.editNote(id: userDone.id, completed: true)
+        store.addNote(text: "user open todo", source: .user, type: .todo)
+        store.addNote(text: "user note", source: .user, type: .note)
+        store.addNote(text: "w1 decided", source: .claude, type: .decision, status: .decided, context: w1p1)
+        let w1Done = store.addNote(text: "w1 done todo", source: .claude, type: .todo, context: w1p1)
+        _ = store.editNote(id: w1Done.id, completed: true, caller: w1p1)
+        #expect(store.deleteCompleted(.user) == 1)
+        #expect(store.notes.map(\.text).sorted() == ["user note", "user open todo", "w1 decided", "w1 done todo"])
+    }
+
+    @Test("A decision reverted to sent is not deleted by deleteCompleted")
+    func deleteCompletedKeepsRevertedDecision() {
+        let store = NoteStore(snapshotURL: nil)
+        let p1 = ctx("w1", "p1")
+        let reverted = store.addNote(text: "reverted", source: .claude, type: .decision, status: .decided, context: p1)
+        store.addNote(text: "still decided", source: .claude, type: .decision, status: .decided, context: p1)
+        _ = store.editNote(id: reverted.id, status: .sent, caller: p1)
+        #expect(store.notes.first { $0.id == reverted.id }?.decidedAt == nil)
+        #expect(store.deleteCompleted(.all) == 1)
+        #expect(store.notes.map(\.text) == ["reverted"])
+    }
+
     @Test("clearNotes removes only the caller's notes")
     func clearNotesScoped() {
         let store = NoteStore(snapshotURL: nil)

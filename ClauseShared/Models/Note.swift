@@ -41,6 +41,10 @@ public struct Note: Identifiable, Codable, Equatable, Sendable {
         seq.map { "\(type.refPrefix)-\($0)" }
     }
 
+    public var isFinished: Bool {
+        (type == .decision && status == .decided) || (type == .todo && completed)
+    }
+
     public static func seq(fromRef ref: String) -> Int? {
         var body = Substring(ref.trimmingCharacters(in: .whitespaces).uppercased())
         if let first = body.first, first.isLetter {
