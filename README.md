@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="ClauseApp/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png" alt="Clause app icon: two agent panes with an amber decision card across them" width="128">
+</p>
+
 # Clause
 
 A floating board that shows what your coding agents decided, across every herdr workspace and pane.
@@ -55,6 +59,14 @@ Every note has a ref (`N-3`, `T-4`, `W-8`, `D-12`) that is never reused; click i
 ## Quick Start
 
 Download `Clause-<version>-macos.zip` from [Releases](https://github.com/ceaksan/clause/releases/latest), unzip it and move `Clause.app` to `/Applications`. It is a universal build (Apple Silicon and Intel) with `clause-mcp` inside. The app is not notarized, so macOS blocks the first launch: open it once, then choose Open Anyway in System Settings > Privacy & Security, or run `xattr -dr com.apple.quarantine /Applications/Clause.app`.
+
+Once Clause is open, the window walks you through the rest. While the board is empty it shows a setup guide, and the **?** button in the title bar opens the same guide at any time:
+
+- copyable config snippets for Claude Code (`~/.claude.json`) and Codex (`~/.codex/config.toml`), with the `clause-mcp` path of the Clause.app you are running, so they stay correct wherever the app lives
+- the agent rule block for `CLAUDE.md` or `AGENTS.md`
+- a live count of connected agents, so you can see that the setup works
+
+The manual setup steps follow the build instructions below.
 
 Or build from source:
 
