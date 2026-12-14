@@ -14,6 +14,7 @@
 		0DF3F3F150B0FB18FD352DAA /* SocketClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C47E89B2C3D46FFB095F3B1 /* SocketClient.swift */; };
 		202649D6AD3840CBE9CB63CB /* HerdrContextTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 536396B0A2AF1304E517C7F0 /* HerdrContextTests.swift */; };
 		22767DE1618461870B85A594 /* NoteRowViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 586C629822D475EE972FDE3A /* NoteRowViewTests.swift */; };
+		363817EA7AD11BF9603A3FDB /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 04667960C84C41078186349C /* Assets.xcassets */; };
 		42F860E5B3D647E84A4B31D7 /* libClauseShared.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 1C399553432E23CF791F2A47 /* libClauseShared.a */; };
 		43FA495EC3D9B094B3E1CB4C /* SocketIO.swift in Sources */ = {isa = PBXBuildFile; fileRef = 395A977BE032A749840D68D5 /* SocketIO.swift */; };
 		44D97E1EBC8E6D8F154EF45B /* NoteRowView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 138A7CD25F661A758BE70A02 /* NoteRowView.swift */; };
@@ -92,6 +93,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		04667960C84C41078186349C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		09A88343C537438E37A6A2EE /* ModelsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelsTests.swift; sourceTree = "<group>"; };
 		0CD1959E5F356F45E8E42BD2 /* NoteStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteStoreTests.swift; sourceTree = "<group>"; };
 		138A7CD25F661A758BE70A02 /* NoteRowView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteRowView.swift; sourceTree = "<group>"; };
@@ -167,6 +169,7 @@
 			isa = PBXGroup;
 			children = (
 				FF7BD58B9A9A00832D0B5EB5 /* AppDelegate.swift */,
+				04667960C84C41078186349C /* Assets.xcassets */,
 				1E679C9171C5DCA7D632CF7D /* ClauseApp.swift */,
 				FCE375786AAAFB6C5F26FC51 /* Server */,
 				EAB90CCFD4AA1F2DB77D013B /* Store */,
@@ -321,6 +324,7 @@
 			buildConfigurationList = 9520048E496867DB38E8F100 /* Build configuration list for PBXNativeTarget "Clause" */;
 			buildPhases = (
 				FCEE14373022A7ABC2A5F109 /* Sources */,
+				F977023760061D4A02165BA1 /* Resources */,
 				C0CBE48298C1257FC0812C5E /* Frameworks */,
 				CE50EE57D4B2B260DE3CE941 /* Embed Dependencies */,
 			);
@@ -428,6 +432,17 @@
 			);
 		};
 /* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		F977023760061D4A02165BA1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				363817EA7AD11BF9603A3FDB /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
 		4B52D47195D6B3EF471B3EDF /* Copy Swift Objective-C Interface Header */ = {

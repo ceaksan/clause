@@ -2,7 +2,7 @@
 name: Clause # project.yml targets.Clause.settings.base.PRODUCT_NAME (Info.plist is generated, CFBundleName = PRODUCT_NAME)
 company: ceaksan # decided by Ceair 2026-11-21
 brand: Clause # decided by Ceair 2026-11-21
-design_version: 1.3.0
+design_version: 1.4.0
 product_version: 0.3.0 # project.yml settings.base.MARKETING_VERSION
 source_commit: d823e9a
 updated: 2026-12-15
@@ -134,7 +134,7 @@ Clause is a floating macOS board that shows what coding agents decided, grouped 
 
 ## Colors
 
-The window is dark only. Every color is a literal in a view file; there is no asset catalog, no named color and no light variant. System controls inside the window (TextField, TextEditor, Cancel and Save buttons, confirmation dialogs, context menu) use system styling.
+The window is dark only. Every color is a literal in a view file; the asset catalog holds only the app icon, there is no named color and no light variant. System controls inside the window (TextField, TextEditor, Cancel and Save buttons, confirmation dialogs, context menu) use system styling.
 
 | Role | Tokens | Use |
 | --- | --- | --- |
@@ -252,6 +252,7 @@ Dark only; no light captures exist to make.
 
 - Views: `ClauseApp/Views/` (ContentView, NoteRowView, InputBar, SetupGuideView). Window: `ClauseApp/ClauseApp.swift`. State: `ClauseApp/Store/NoteStore.swift`. Limits and paths: `ClauseShared/IPC/SocketConstants.swift`.
 - `ClauseApp/Window/FloatingPanel.swift` defines an NSPanel with the same background and minimum size, but nothing creates it; `AppDelegate.panel` is never assigned. The live window is the SwiftUI `Window` scene.
+- App icon (design 1.4.0, D-399 "Panes"): `ClauseApp/Assets.xcassets/AppIcon.appiconset`, 10 PNGs from 16 to 1024 px, set by `ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon` in project.yml. Source: `design/logo/panes.svg` (flat 1024 grid, DESIGN.md colors) and `design/logo/build_panes.py`, a Blender 5.2 script that builds the layers from the SVG coordinates and renders Cycles PNGs (`Blender -b -P design/logo/build_panes.py -- <out dir>`, writes `panes-v7-front.png`, `panes-v7-tilt.png`, `panes-v7.blend`). The shipped set is the front render, cropped to its alpha bounds, scaled to 824 px and centered on a 1024 canvas, then downscaled with Lanczos. Renders and .blend files stay out of git.
 - Project: `project.yml` generates `Clause.xcodeproj` with xcodegen. Documented run commands (README, not run here):
 
 ```bash
@@ -276,6 +277,7 @@ xcodebuild -scheme Clause -configuration Debug build
 - 1.0.0 (2026-11-21, `54f3a11`): DESIGN.md and Level 0 template (Cover only).
 - 1.1.0 (2026-11-22, `4d729bd`): Level 1 template (Tokens and Components pages) with generator and verifier in `design/`. Minor bump: new tokens and components in the template; no rule or value in this file changed.
 - 1.2.0 (2026-12-13): Added delete completed buttons (title bar, workspace and You headers, pane headers) and confirmation dialog. Minor bump: new component state, one new token (`Type / icon-delete-completed`), template regenerated and verified; `design/tokens.mjs` line references moved with ContentView.swift.
+- 1.4.0 (2026-12-15): App icon "Panes" (D-399): matte dark squircle, two raised pane columns, frosted amber glass decision card. Minor bump: new asset; no token or component change.
 - 1.3.0 (2026-12-15): Setup guide in the empty state and a Setup sheet from a new title bar button, with live agent connection count. Minor bump: new component and states; `text-empty` and `Type / empty` now cite SetupGuideView.swift; ContentView.swift line references moved; template regenerated and verified (the setup guide itself is not drawn yet, see Known gaps).
 - 1.2.1 (2026-12-14): Pin, delete completed and workspace trash buttons are no longer keyboard focusable (no focus ring after a dialog closes); ContentView.swift line references moved. Patch bump: behavior correction, no token or component change.
 
@@ -283,7 +285,7 @@ xcodebuild -scheme Clause -configuration Debug build
 
 - **Brand**: no brand is stated in the app. `ceaksan` is inferred from the README author, the `com.ceaksan` bundle prefix and the clause.ceaksan.com landing page. Needs confirmation.
 - **No light mode**: colors are hardcoded dark values. System controls (TextField text, TextEditor text, Cancel and Save buttons, dialogs) still follow the system appearance; how they render on the dark surfaces in macOS light mode was not verified.
-- **No app icon**: there is no Assets.xcassets and no AppIcon in the project. Direction chosen 2026-12-15 (D-399): "Panes", two agent pane columns with one amber decision card across them, on the dark squircle. Drafts and 3D renders live outside the repo; the icon is not in the project yet.
+- **App icon**: added in 1.4.0. The 3D look (glass, lighting) is not in `design/template.fig`; the Cover shows no icon. The render step is manual (the PNG set was produced once from the v7 front render; no script in the repo regenerates the appiconset).
 - **Reopening a closed window**: the app keeps running after the window closes and has no Dock icon or menu; no code path to show the window again was found.
 - **Dead code**: `FloatingPanel` is unused (see Files).
 - **Illustration drift**: `docs/clause-ui.svg` uses slightly different values from the code (for example `sent` as rgb(245,190,60) vs code rgb(0.98, 0.75, 0.14) ≈ #FABF24, workspace title 11 vs 13 pt). The code wins.
