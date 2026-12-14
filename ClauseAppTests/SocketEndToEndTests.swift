@@ -85,9 +85,10 @@ struct SocketEndToEndTests {
         close(try sendWithoutReading(path: path, request))
     }
 
-    /// Writes one request and returns the open socket without ever reading from it.
-    private func sendWithoutReading(path: String, _ request: IPCRequest) throws -> Int32 {
+    /// Connects a raw Unix stream socket to `path` and returns its fd.
+    private func connectSocket(path: String) throws -> Int32 {
         let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        try #require(fd >= 0)
         var addr = sockaddr_un()
         addr.sun_family = sa_family_t(AF_UNIX)
         let bytes = path.utf8CString
@@ -101,7 +102,16 @@ struct SocketEndToEndTests {
                 connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
             }
         }
+        if connected != 0 {
+            close(fd)
+        }
         try #require(connected == 0)
+        return fd
+    }
+
+    /// Writes one request and returns the open socket without ever reading from it.
+    private func sendWithoutReading(path: String, _ request: IPCRequest) throws -> Int32 {
+        let fd = try connectSocket(path: path)
         var line = try JSONEncoder().encode(request)
         line.append(UInt8(ascii: "\n"))
         _ = line.withUnsafeBytes { write(fd, $0.baseAddress!, $0.count) }
@@ -178,5 +188,55 @@ struct SocketEndToEndTests {
         let server = SocketServer(noteStore: store, socketPath: "/dev/null/clause.sock")
         server.start()
         #expect(server.startError != nil)
+    }
+
+    @Test("connectedClientCount tracks client accept, disconnect, and stop")
+    func connectedClientCountTracksLifecycle() async throws {
+        let (server, _, path) = makeServer()
+        defer { server.stop() }
+        #expect(server.startError == nil)
+        #expect(server.connectedClientCount == 0)
+
+        var fd1: Int32 = -1
+        var fd2: Int32 = -1
+        var fd3: Int32 = -1
+        defer {
+            if fd1 >= 0 { close(fd1) }
+            if fd2 >= 0 { close(fd2) }
+            if fd3 >= 0 { close(fd3) }
+        }
+
+        fd1 = try connectSocket(path: path)
+        #expect(await waitForClientCount(server, expected: 1))
+
+        fd2 = try connectSocket(path: path)
+        #expect(await waitForClientCount(server, expected: 2))
+
+        close(fd1)
+        fd1 = -1
+        #expect(await waitForClientCount(server, expected: 1))
+
+        close(fd2)
+        fd2 = -1
+        #expect(await waitForClientCount(server, expected: 0))
+
+        fd3 = try connectSocket(path: path)
+        #expect(await waitForClientCount(server, expected: 1))
+
+        server.stop()
+        #expect(server.connectedClientCount == 0)
+        close(fd3)
+        fd3 = -1
+    }
+
+    private func waitForClientCount(_ server: SocketServer, expected: Int, timeout: Duration = .seconds(2)) async -> Bool {
+        let deadline = ContinuousClock.now + timeout
+        while ContinuousClock.now < deadline {
+            if server.connectedClientCount == expected {
+                return true
+            }
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+        return server.connectedClientCount == expected
     }
 }

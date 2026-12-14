@@ -10,6 +10,8 @@ import Darwin
 final class SocketServer {
     /// Set when the socket could not be opened; agents cannot reach the board until restart.
     private(set) var startError: String?
+    /// Number of currently connected `clause-mcp` clients.
+    private(set) var connectedClientCount = 0
     private let socketPath: String
     private var serverFd: Int32 = -1
     private var acceptSource: DispatchSourceRead?
@@ -100,6 +102,7 @@ final class SocketServer {
         clientSources.removeAll()
         clientBuffers.removeAll()
         clientWriteQueues.removeAll()
+        connectedClientCount = 0
 
         acceptSource?.cancel()
         acceptSource = nil
@@ -171,6 +174,7 @@ final class SocketServer {
         }
         source.resume()
         clientSources[fd] = source
+        connectedClientCount = clientSources.count
 
         print("CLI connected: fd=\(fd)")
     }
@@ -194,10 +198,11 @@ final class SocketServer {
     }
 
     private func disconnectClient(fd: Int32) {
-        clientSources[fd]?.cancel()
-        clientSources.removeValue(forKey: fd)
+        guard let source = clientSources.removeValue(forKey: fd) else { return }
+        source.cancel()
         clientBuffers.removeValue(forKey: fd)
         clientWriteQueues.removeValue(forKey: fd)
+        connectedClientCount = clientSources.count
         print("CLI disconnected: fd=\(fd)")
     }
 

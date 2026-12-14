@@ -7,6 +7,7 @@ struct ContentView: View {
     @State private var inputText = ""
     @State private var selectedType: Note.NoteType = .note
     @State private var isFloating = true
+    @State private var showingSetup = false
     @State private var pendingClear: NoteStore.WorkspaceGroup?
     @State private var pendingDelete: Note?
     @State private var pendingDeleteCompleted: PendingCompletedDeletion?
@@ -61,6 +62,11 @@ struct ContentView: View {
         }
         .background(Color(white: 0.075))
         .frame(minWidth: 280, minHeight: 300)
+        .sheet(isPresented: $showingSetup) {
+            SetupGuideView(onDone: { showingSetup = false })
+                .environment(socketServer)
+                .frame(minWidth: 280, idealWidth: 320, minHeight: 300, idealHeight: 420)
+        }
         .confirmationDialog(
             "Clear \(pendingClear?.label ?? pendingClear?.id ?? "workspace")?",
             isPresented: Binding(get: { pendingClear != nil }, set: { if !$0 { pendingClear = nil } }),
@@ -120,6 +126,16 @@ struct ContentView: View {
                     )
                 }
             }
+
+            Button(action: { showingSetup = true }) {
+                Image(systemName: "questionmark.circle")
+                    .font(.system(size: 10))
+                    .foregroundStyle(showingSetup ? Color(white: 0.83) : Color(white: 0.33))
+            }
+            .buttonStyle(.plain)
+            .focusable(false)
+            .help("Setup")
+            .accessibilityLabel("Setup")
 
             Button(action: { toggleFloating() }) {
                 Image(systemName: isFloating ? "pin.fill" : "pin.slash")
@@ -288,14 +304,7 @@ struct ContentView: View {
     }
 
     private var emptyView: some View {
-        VStack {
-            Spacer()
-            Text("No notes yet")
-                .font(.system(size: 13))
-                .foregroundStyle(Color(white: 0.33))
-            Spacer()
-        }
-        .frame(maxWidth: .infinity)
+        SetupGuideView(showEmptyHeading: true)
     }
 
     private func row(_ note: Note) -> some View {

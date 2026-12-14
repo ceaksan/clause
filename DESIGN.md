@@ -2,10 +2,10 @@
 name: Clause # project.yml targets.Clause.settings.base.PRODUCT_NAME (Info.plist is generated, CFBundleName = PRODUCT_NAME)
 company: ceaksan # decided by Ceair 2026-11-21
 brand: Clause # decided by Ceair 2026-11-21
-design_version: 1.2.1
+design_version: 1.3.0
 product_version: 0.3.0 # project.yml settings.base.MARKETING_VERSION
 source_commit: bab4bed
-updated: 2026-12-13
+updated: 2026-12-15
 template: design/template.fig
 status: implemented
 schemes: [dark] # colors are hardcoded dark values; no light variant, no colorScheme handling
@@ -13,6 +13,7 @@ source:
   - ClauseApp/Views/NoteRowView.swift # status and type colors (static lets), row, memo
   - ClauseApp/Views/ContentView.swift # surfaces, title bar, board, groups, dialogs
   - ClauseApp/Views/InputBar.swift # input field and type buttons
+  - ClauseApp/Views/SetupGuideView.swift # setup guide (empty state and Setup sheet)
   - ClauseApp/ClauseApp.swift # window size, level, window background
 colors:
   # Literal SwiftUI/AppKit values from source; hex is the 8-bit rounding of each component.
@@ -116,6 +117,7 @@ components:
   open-decision-row: { border: 1pt }
 motion:
   ref-copied-feedback: 1.2s # checkmark replaces copy icon, NoteRowView.swift:248
+  snippet-copied-feedback: 1.2s # "Copied" replaces "Copy", SetupGuideView.swift:221
 ---
 
 # Clause design
@@ -127,7 +129,7 @@ Clause is a floating macOS board that shows what coding agents decided, grouped 
 - **Product**: a scratch board next to the terminal. Agents post notes, todos, warnings and decision headlines through the `clause-mcp` MCP server; the user reads them, checks todos, marks decisions decided and adds private memos. See [README](README.md), [architecture.md](architecture.md) and ADRs [001](docs/adr/ADR-001-herdr-multi-workspace-board.md), [002](docs/adr/ADR-002-note-refs-and-private-memos.md), [003](docs/adr/ADR-003-stable-scope-outside-herdr.md).
 - **Users**: a developer running parallel Claude Code or Codex sessions, usually inside herdr.
 - **Platform**: macOS 14+, SwiftUI with AppKit window tweaks. `LSUIElement` is true (project.yml:49), so there is no Dock icon and no app menu.
-- **Surfaces**: one window (`Window("Clause", id: "main")`), its three confirmation dialogs and the row context menu. No settings, no menu bar extra, no sheets.
+- **Surfaces**: one window (`Window("Clause", id: "main")`), its three confirmation dialogs, the row context menu and the Setup sheet. No settings window and no menu bar extra; setup help lives in the empty state and the Setup sheet (decided by Ceair 2026-12-15, D-400).
 - **Not part of the app**: `clause-mcp` has no UI. `docs/index.html` is a separate marketing page (clause.ceaksan.com) with its own CSS tokens and JetBrains Mono; it is out of scope here. `docs/clause-ui.svg` and `assets/demo*` are illustrations of the window, not sources (see Known gaps).
 
 ## Colors
@@ -151,9 +153,9 @@ System font at fixed point sizes, no Dynamic Type styles. Monospaced (`.system(d
 
 ## Layout
 
-- **Window**: default 320 x 480 pt, minimum 280 x 300 pt (ClauseApp.swift:29, :48; ContentView.swift:49). Hidden title bar, movable by background, floating level, joins all Spaces and full screen (ClauseApp.swift:44-47).
-- **Vertical structure** (ContentView.swift:28-61): title bar, optional error bar, divider, board or empty state, divider, input bar.
-- **Title bar**: "Clause" left; right side the "N open" pill (only when there are open decisions), the delete all completed button (only when finished notes exist) and the pin toggle.
+- **Window**: default 320 x 480 pt, minimum 280 x 300 pt (ClauseApp.swift:29, :48; ContentView.swift:50). Hidden title bar, movable by background, floating level, joins all Spaces and full screen (ClauseApp.swift:44-47).
+- **Vertical structure** (ContentView.swift:29-62): title bar, optional error bar, divider, board or empty state, divider, input bar.
+- **Title bar**: "Clause" left; right side the "N open" pill (only when there are open decisions), the delete all completed button (only when finished notes exist), the Setup button and the pin toggle.
 - **Board**: a scroll view with a lazy stack, 18 pt between groups. Order: the "You" group (user notes, no workspace) first, then workspace groups sorted by latest activity (NoteStore.swift:188-214).
 - **Workspace group**: header (name, monospaced subtitle, "N open" pill when more than one workspace exists, delete completed button when finished notes exist, trash button; "You" shows only the delete completed button when finished notes exist), then pane groups.
 - **Pane group**: indented 14 pt total with a 1 pt rail on the left; header with a terminal icon, agent label, pane ID and right-aligned delete completed button when finished notes exist; then rows.
@@ -170,15 +172,15 @@ Rows and the input field use 6 pt rounded rectangles; memo, memo editor and type
 
 ## Motion
 
-No animations are defined. The only timed change is the ref copy feedback: the copy icon becomes a checkmark for 1.2 s (NoteRowView.swift:245-252). Hover changes row background and action opacity instantly. No reduced motion handling exists because nothing animates.
+No animations are defined. The only timed changes are the copy feedbacks: the ref copy icon becomes a checkmark for 1.2 s (NoteRowView.swift:245-252), and a setup snippet's "Copy" becomes "Copied" with a checkmark for 1.2 s (SetupGuideView.swift:216-224). Hover changes row background and action opacity instantly. No reduced motion handling exists because nothing animates.
 
 ## Components
 
-- **Title bar** (ContentView.swift:102-136): app name, open pill, delete all completed button (`checkmark.circle.badge.xmark` at 10 pt in `icon-trash-header`, help and accessibility label "Delete all completed", shown when finished notes exist), pin toggle (`pin.fill` at 0.83 when floating, `pin.slash` at 0.33 when not; help "Unpin from top" or "Pin to top").
-- **Error bar** (ContentView.swift:31-46): `exclamationmark.triangle.fill` in `warning`, message text selectable, `warning` fill at 0.18. Shows `saveError` first, else the socket `startError`.
-- **Open pill** (ContentView.swift:281-288): "\(count) open", 10 pt semibold `sent` text on a `sent` capsule at 0.14.
-- **Workspace header** (ContentView.swift:189-227): title truncates in the middle, subtitle truncates at the head and has a help tooltip. Subtitle rules (ContentView.swift:328-334, tested in NoteRowViewTests.swift:23): `local:/path` shows the path with `~`; a herdr ID shows only when it differs from the label; plain `local` shows none. Delete completed button (`checkmark.circle.badge.xmark` at 10 pt in `icon-trash-header`, help and accessibility label "Delete completed", shown when that group has finished notes) sits before the trash button (help "Clear this workspace"). The "You" group has no subtitle, pill or trash, and shows only the delete completed button when it has finished notes.
-- **Pane header** (ContentView.swift:229-267): `terminal` icon, label (or ID when unlabelled) at 11 pt semibold, the ID in monospace only when a label exists, and a right-aligned delete completed button (`checkmark.circle.badge.xmark` at 10 pt in `icon-trash-header`, help and accessibility label "Delete completed", shown when that pane has finished notes).
+- **Title bar** (ContentView.swift:108-152): app name, open pill, delete all completed button (`checkmark.circle.badge.xmark` at 10 pt in `icon-trash-header`, help and accessibility label "Delete all completed", shown when finished notes exist), Setup button (`questionmark.circle` at 10 pt, 0.33, 0.83 while the sheet is open; help and accessibility label "Setup"; ContentView.swift:130-138), pin toggle (`pin.fill` at 0.83 when floating, `pin.slash` at 0.33 when not; help "Unpin from top" or "Pin to top").
+- **Error bar** (ContentView.swift:32-47): `exclamationmark.triangle.fill` in `warning`, message text selectable, `warning` fill at 0.18. Shows `saveError` first, else the socket `startError`.
+- **Open pill** (ContentView.swift:297-304): "\(count) open", 10 pt semibold `sent` text on a `sent` capsule at 0.14.
+- **Workspace header** (ContentView.swift:205-243): title truncates in the middle, subtitle truncates at the head and has a help tooltip. Subtitle rules (ContentView.swift:337-343, tested in NoteRowViewTests.swift:23): `local:/path` shows the path with `~`; a herdr ID shows only when it differs from the label; plain `local` shows none. Delete completed button (`checkmark.circle.badge.xmark` at 10 pt in `icon-trash-header`, help and accessibility label "Delete completed", shown when that group has finished notes) sits before the trash button (help "Clear this workspace"). The "You" group has no subtitle, pill or trash, and shows only the delete completed button when it has finished notes.
+- **Pane header** (ContentView.swift:245-283): `terminal` icon, label (or ID when unlabelled) at 11 pt semibold, the ID in monospace only when a label exists, and a right-aligned delete completed button (`checkmark.circle.badge.xmark` at 10 pt in `icon-trash-header`, help and accessibility label "Delete completed", shown when that pane has finished notes).
 - **Note row** (NoteRowView.swift:62-101), states:
   - Note: `note` dot.
   - Todo: checkbox button `square` or `checkmark.square.fill`; completed text strikes through and drops to 0.5.
@@ -192,26 +194,28 @@ No animations are defined. The only timed change is the ref copy feedback: the c
 - **Memo** (NoteRowView.swift:182-210): 12 pt text on `memo-bg` with a 2 pt `sent` rail at 0.5; `pencil` "Edit note" and `trash` "Delete note" at 0.35 until hover.
 - **Memo editor** (NoteRowView.swift:212-238): TextEditor 44 to 90 pt high with a `sent` stroke at 0.4, counter "<count>/1000", Cancel (Escape) and Save (Command Return).
 - **Input bar** (InputBar.swift): plain TextField "Add a note..." and three type buttons N, T, W. Selected button is white on 0.25, others 0.53 on 0.17. Decisions cannot be created from the panel.
-- **Context menu** (ContentView.swift:309-325): "Copy ID <ref>", the status action label, "Delete private note" (decision with memo), divider, "Delete…" (destructive).
-- **Confirmation dialogs** (ContentView.swift:64-99): system `confirmationDialog`, see Behavior rules.
+- **Context menu** (ContentView.swift:318-334): "Copy ID <ref>", the status action label, "Delete private note" (decision with memo), divider, "Delete…" (destructive).
+- **Setup guide** (SetupGuideView.swift:77-158): connection line (6 pt dot in `decided` when at least one `clause-mcp` client is connected, else 0.33; text "No agent connected yet", "1 agent connected" or "N agents connected" in 10 pt monospace), then three snippet blocks: Claude Code (`~/.claude.json`), Codex (`~/.codex/config.toml`) and Agent rules (`CLAUDE.md / AGENTS.md`). Each block: 11 pt semibold title, 10 pt monospace subtitle, Copy button (`doc.on.doc`, "Copy" then `checkmark` "Copied"), 10 pt monospace selectable code on 0.08 with a 1 pt 0.2 stroke, 6 pt radius. The `clause-mcp` path in the snippets is the running bundle's `Contents/MacOS/clause-mcp` (SetupGuideView.swift:5-7), so it is a DerivedData path in a Debug run. In the empty state it starts with "No notes yet"; in the sheet it has a header "Setup" with a Done button (Escape).
+- **Confirmation dialogs** (ContentView.swift:70-105): system `confirmationDialog`, see Behavior rules.
 
 ## Behavior rules
 
-- **Add**: Return in the input adds a user note of the selected type; empty or whitespace text is ignored; the field clears after adding (ContentView.swift:344-349). User notes have no workspace and land in the "You" group.
-- **Todo toggle**: clicking the checkbox flips `completed` (ContentView.swift:304).
+- **Add**: Return in the input adds a user note of the selected type; empty or whitespace text is ignored; the field clears after adding (ContentView.swift:353-358). User notes have no workspace and land in the "You" group.
+- **Todo toggle**: clicking the checkbox flips `completed` (ContentView.swift:313).
 - **Decision status**: the row action or context menu toggles sent and decided (NoteRowView.swift:43-48, tested NoteRowViewTests.swift:35). Reverting to sent clears the decided time (NoteStoreTests.swift:73).
 - **Retention**: each pane keeps its 5 most recent decided decisions; older ones are removed with their memo (`decidedRetentionPerPane`, NoteStore.swift:236-247, tested NoteStoreTests.swift:46). Open decisions are never pruned (NoteStoreTests.swift:64).
 - **Memo**: private to the panel; agents never see or set it (SocketServerTests.swift:83). Trimmed, capped at 1000 characters, an empty save deletes it (NoteStore.swift:167-172, NoteStoreTests.swift:392). Only decisions offer "Add a private note".
-- **Delete note**: always confirms. Title "Delete <ref>?", message "\"<first 80 chars>\" and its private memo are deleted. This cannot be undone.", buttons Delete (destructive) and Cancel (ContentView.swift:76-87). Deleting a memo alone does not confirm.
-- **Clear workspace**: always confirms. Title "Clear <label or id>?", button "Clear <n> notes" (destructive), message "Notes and private memos in this workspace are deleted. This cannot be undone." (ContentView.swift:64-75). Only that workspace is removed (NoteStoreTests.swift:159).
-- **Delete completed**: always confirms. Removes decided decisions and done todos (with their private memos) for the chosen scope (all groups, "You" group, workspace, or pane). Title "Delete all completed?" or "Delete completed in <label or id>?", button "Delete <n> completed" (destructive), message "Decided decisions and done todos are deleted with their private memos. This cannot be undone." (ContentView.swift:88-99, NoteStore.swift:151-165, NoteStoreTests.swift:170-260).
-- **Focus**: the pin toggle, the delete completed buttons and the workspace trash button are not keyboard focusable (`.focusable(false)`, ContentView.swift:130, :222, :276), so closing a confirmation dialog leaves no focus ring in the title bar or headers. Tab does not reach them.
+- **Delete note**: always confirms. Title "Delete <ref>?", message "\"<first 80 chars>\" and its private memo are deleted. This cannot be undone.", buttons Delete (destructive) and Cancel (ContentView.swift:82-93). Deleting a memo alone does not confirm.
+- **Clear workspace**: always confirms. Title "Clear <label or id>?", button "Clear <n> notes" (destructive), message "Notes and private memos in this workspace are deleted. This cannot be undone." (ContentView.swift:70-81). Only that workspace is removed (NoteStoreTests.swift:159).
+- **Delete completed**: always confirms. Removes decided decisions and done todos (with their private memos) for the chosen scope (all groups, "You" group, workspace, or pane). Title "Delete all completed?" or "Delete completed in <label or id>?", button "Delete <n> completed" (destructive), message "Decided decisions and done todos are deleted with their private memos. This cannot be undone." (ContentView.swift:94-105, NoteStore.swift:151-165, NoteStoreTests.swift:170-260).
+- **Focus**: the Setup button, the pin toggle, the delete completed buttons and the workspace trash button are not keyboard focusable (`.focusable(false)`, ContentView.swift:136, :146, :238, :292), so closing a confirmation dialog leaves no focus ring in the title bar or headers. Tab does not reach them.
 - **Copy ref**: clicking the ref copies it to the pasteboard; refs are never reused (NoteStoreTests.swift:339).
-- **Pin**: toggles the window level between floating and normal; the state is not persisted (`@State isFloating = true`, ContentView.swift:9, :351-356).
+- **Pin**: toggles the window level between floating and normal; the state is not persisted (`@State isFloating = true`, ContentView.swift:9, :360-365).
 - **Close**: closing the window does not quit the app (AppDelegate.swift:18-20). On quit the board is flushed to disk (AppDelegate.swift:13-16).
 - **Persistence**: board saved to `~/.clause/board.json`, debounced 500 ms plus a 10 s periodic flush (NoteStore.swift:277-295). Agent adds are written before the ref is returned (NoteStoreTests.swift:353). An unreadable board file is moved aside, not overwritten (NoteStoreTests.swift:294).
 - **Errors**: a failed save shows "Board not saved: <reason>" in the error bar and clears after the next good save (NoteStore.swift:313, NoteStoreTests.swift:364). Socket start failures show "Failed to create socket (errno N)", "Socket path too long", "Failed to bind <path> (errno N)" or "Failed to listen (errno N)" (SocketServer.swift:36-68, tested SocketEndToEndTests.swift:175).
-- **Empty**: no notes at all shows "No notes yet" centered (ContentView.swift:290-299). There is no per-group empty state.
+- **Empty**: no notes at all shows "No notes yet" followed by the setup guide in a scroll view (ContentView.swift:306-308, SetupGuideView.swift:109-157). There is no per-group empty state.
+- **Setup**: the Setup button opens the setup guide as a sheet (ContentView.swift:65-69); Done or Escape closes it. Copy puts the snippet on the pasteboard. The connection count is the number of open `clause-mcp` socket connections (SocketServer.swift, tested SocketEndToEndTests.swift `connectedClientCountTracksLifecycle`); each agent session keeps one open, but after an app restart an agent reconnects only on its next tool call, so the count reads low until then. Snippet text is tested in SetupGuideTests.swift (valid JSON, escaped path, TOML `env_vars`, agent rules equal to the README block).
 - **Keyboard**: Return submits the input; in the memo editor Escape cancels and Command Return saves. No other shortcuts.
 - **Scoping** (agents, not UI, but visible on the board): each pane sees and changes only its own notes; ref lookup and edit by ref reach the whole workspace (README, ADR-002, ADR-003).
 
@@ -221,29 +225,32 @@ One window, `ClauseApp/Views/ContentView.swift`. States to capture:
 
 | ID | State | Source |
 | --- | --- | --- |
-| empty | No notes, "No notes yet" | ContentView.swift:290 |
-| user-only | Only "You" group notes of each type | ContentView.swift:141-159 |
-| single-workspace | One workspace, several panes, no workspace pill | ContentView.swift:161-182 |
-| multi-workspace | Two or more workspaces with per-workspace "N open" pills | ContentView.swift:168 |
+| empty | No notes: "No notes yet" and the setup guide, no agent connected | ContentView.swift:306, SetupGuideView.swift:109 |
+| empty-connected | Empty state with one or more agents connected | SetupGuideView.swift:119 |
+| setup-sheet | Setup sheet over a board with notes | ContentView.swift:65 |
+| snippet-copied | "Copied" on a snippet block | SetupGuideView.swift:184 |
+| user-only | Only "You" group notes of each type | ContentView.swift:157-175 |
+| single-workspace | One workspace, several panes, no workspace pill | ContentView.swift:177-198 |
+| multi-workspace | Two or more workspaces with per-workspace "N open" pills | ContentView.swift:184 |
 | row-types | Note, todo, done todo, warning, decision sent, decision decided | NoteRowView.swift:103-130 |
 | row-hover | Hovered row with visible actions | NoteRowView.swift:93, :176 |
 | memo | Decision with memo | NoteRowView.swift:182 |
 | memo-editing | Memo editor with counter | NoteRowView.swift:212 |
 | ref-copied | Checkmark after copying a ref | NoteRowView.swift:138 |
-| context-menu | Row context menu for a decision with memo | ContentView.swift:309 |
-| delete-confirm | Delete note dialog | ContentView.swift:76 |
-| clear-confirm | Clear workspace dialog | ContentView.swift:64 |
-| delete-completed-confirm | Delete completed dialog | ContentView.swift:88 |
-| error-save | Error bar "Board not saved: ..." | ContentView.swift:31 |
-| error-socket | Error bar with a socket start failure | ContentView.swift:31 |
-| unpinned | Pin toggle in `pin.slash` state | ContentView.swift:125 |
-| long-text | Six-line truncation, long workspace and path subtitle truncation | NoteRowView.swift:75, ContentView.swift:200, :206 |
+| context-menu | Row context menu for a decision with memo | ContentView.swift:318 |
+| delete-confirm | Delete note dialog | ContentView.swift:82 |
+| clear-confirm | Clear workspace dialog | ContentView.swift:70 |
+| delete-completed-confirm | Delete completed dialog | ContentView.swift:94 |
+| error-save | Error bar "Board not saved: ..." | ContentView.swift:32 |
+| error-socket | Error bar with a socket start failure | ContentView.swift:32 |
+| unpinned | Pin toggle in `pin.slash` state | ContentView.swift:141 |
+| long-text | Six-line truncation, long workspace and path subtitle truncation | NoteRowView.swift:75, ContentView.swift:216, :222 |
 
 Dark only; no light captures exist to make.
 
 ## Files and regeneration
 
-- Views: `ClauseApp/Views/` (ContentView, NoteRowView, InputBar). Window: `ClauseApp/ClauseApp.swift`. State: `ClauseApp/Store/NoteStore.swift`. Limits and paths: `ClauseShared/IPC/SocketConstants.swift`.
+- Views: `ClauseApp/Views/` (ContentView, NoteRowView, InputBar, SetupGuideView). Window: `ClauseApp/ClauseApp.swift`. State: `ClauseApp/Store/NoteStore.swift`. Limits and paths: `ClauseShared/IPC/SocketConstants.swift`.
 - `ClauseApp/Window/FloatingPanel.swift` defines an NSPanel with the same background and minimum size, but nothing creates it; `AppDelegate.panel` is never assigned. The live window is the SwiftUI `Window` scene.
 - Project: `project.yml` generates `Clause.xcodeproj` with xcodegen. Documented run commands (README, not run here):
 
@@ -269,13 +276,14 @@ xcodebuild -scheme Clause -configuration Debug build
 - 1.0.0 (2026-11-21, `54f3a11`): DESIGN.md and Level 0 template (Cover only).
 - 1.1.0 (2026-11-22, `4d729bd`): Level 1 template (Tokens and Components pages) with generator and verifier in `design/`. Minor bump: new tokens and components in the template; no rule or value in this file changed.
 - 1.2.0 (2026-12-13): Added delete completed buttons (title bar, workspace and You headers, pane headers) and confirmation dialog. Minor bump: new component state, one new token (`Type / icon-delete-completed`), template regenerated and verified; `design/tokens.mjs` line references moved with ContentView.swift.
+- 1.3.0 (2026-12-15): Setup guide in the empty state and a Setup sheet from a new title bar button, with live agent connection count. Minor bump: new component and states; `text-empty` and `Type / empty` now cite SetupGuideView.swift; ContentView.swift line references moved; template regenerated and verified (the setup guide itself is not drawn yet, see Known gaps).
 - 1.2.1 (2026-12-14): Pin, delete completed and workspace trash buttons are no longer keyboard focusable (no focus ring after a dialog closes); ContentView.swift line references moved. Patch bump: behavior correction, no token or component change.
 
 ## Known gaps
 
 - **Brand**: no brand is stated in the app. `ceaksan` is inferred from the README author, the `com.ceaksan` bundle prefix and the clause.ceaksan.com landing page. Needs confirmation.
 - **No light mode**: colors are hardcoded dark values. System controls (TextField text, TextEditor text, Cancel and Save buttons, dialogs) still follow the system appearance; how they render on the dark surfaces in macOS light mode was not verified.
-- **No app icon**: there is no Assets.xcassets and no AppIcon in the project.
+- **No app icon**: there is no Assets.xcassets and no AppIcon in the project. Direction chosen 2026-12-15 (D-399): "Panes", two agent pane columns with one amber decision card across them, on the dark squircle. Drafts and 3D renders live outside the repo; the icon is not in the project yet.
 - **Reopening a closed window**: the app keeps running after the window closes and has no Dock icon or menu; no code path to show the window again was found.
 - **Dead code**: `FloatingPanel` is unused (see Files).
 - **Illustration drift**: `docs/clause-ui.svg` uses slightly different values from the code (for example `sent` as rgb(245,190,60) vs code rgb(0.98, 0.75, 0.14) ≈ #FABF24, workspace title 11 vs 13 pt). The code wins.
@@ -283,9 +291,10 @@ xcodebuild -scheme Clause -configuration Debug build
 - **Landing page** (`docs/index.html`) is not described; it has its own token set.
 - **Accessibility**: only the marker and status action carry accessibility labels; VoiceOver behavior was not checked.
 - **Template Level 1** (added 2026-11-22):
-  - SF Symbols are not available to OpenPencil; every icon is a color-bound placeholder square named `SF Symbol <name>` at the symbol's point size. Accepted for Level 1 by Ceair 2026-11-22; real symbol SVGs (exported from the SF Symbols app) come with Level 2. The error bar icon has no `.font` in code (ContentView.swift:19); the template assumes the 13 pt body size.
+  - SF Symbols are not available to OpenPencil; every icon is a color-bound placeholder square named `SF Symbol <name>` at the symbol's point size. Accepted for Level 1 by Ceair 2026-11-22; real symbol SVGs (exported from the SF Symbols app) come with Level 2. The error bar icon has no `.font` in code (ContentView.swift:20); the template assumes the 13 pt body size.
   - System controls are not drawn: TextField placeholder and text, TextEditor text, the Cancel and Save buttons, `Divider`, confirmation dialogs and the context menu. The input field and memo editor show only their custom background and stroke.
   - Text uses outlines from the installed SF Pro (`SFNS.ttf`, optical size axis fixed at 17, its minimum) and SF Mono (`SFNSMono.ttf`); outlines differ between macOS versions, so a regeneration on another macOS can change glyphs and widths. Line heights are approximated as 1.2 x size; SwiftUI layout is reproduced from the stack spacing and padding, not measured from a running app.
   - The done-todo strikethrough uses the text color (0.5) in the template; the code draws it in `text-meta` (0.4, NoteRowView.swift:73).
   - Not drawn yet: ref-copied state (checkmark in `ref-copied`), memo editor at its 90 pt maximum, long-text truncation, hover state of memo actions. Sample copy (refs, times, labels, workspace and pane names) is placeholder.
+  - Not drawn: the setup guide, the Setup sheet and the Setup button (added in 1.3.0); the Empty state component still shows only "No notes yet".
   - Level 2 (screens) needs captures of the real window, which needs a Debug build of the app; not attempted, waiting for approval.
