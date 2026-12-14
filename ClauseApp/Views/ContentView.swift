@@ -127,6 +127,7 @@ struct ContentView: View {
                     .foregroundStyle(isFloating ? Color(white: 0.83) : Color(white: 0.33))
             }
             .buttonStyle(.plain)
+            .focusable(false)
             .help(isFloating ? "Unpin from top" : "Pin to top")
         }
         .padding(.horizontal, 14)
@@ -218,6 +219,7 @@ struct ContentView: View {
                         .foregroundStyle(Color(white: 0.38))
                 }
                 .buttonStyle(.plain)
+                .focusable(false)
                 .help("Clear this workspace")
             }
         }
@@ -271,6 +273,7 @@ struct ContentView: View {
                 .foregroundStyle(Color(white: 0.38))
         }
         .buttonStyle(.plain)
+        .focusable(false)
         .help(help)
         .accessibilityLabel(help)
     }
