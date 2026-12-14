@@ -4,7 +4,7 @@ company: ceaksan # decided by Ceair 2026-11-21
 brand: Clause # decided by Ceair 2026-11-21
 design_version: 1.2.1
 product_version: 0.3.0 # project.yml settings.base.MARKETING_VERSION
-source_commit: 9ca9961
+source_commit: bab4bed
 updated: 2026-12-13
 template: design/template.fig
 status: implemented
